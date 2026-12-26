@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Adaptive Quantization · Glass Playground</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body data-backdrop="prism" data-glass="liquid">
+
+  <!-- Animated liquid mesh backdrop (showcases glass refraction & depth) -->
+  <div class="backdrop-canvas" aria-hidden="true">
+    <div class="mesh-orb orb-1"></div>
+    <div class="mesh-orb orb-2"></div>
+    <div class="mesh-orb orb-3"></div>
+    <div class="mesh-orb orb-4"></div>
+    <div class="mesh-grid"></div>
+  </div>
+
+  <!-- Floating Glass Header Bar -->
+  <header class="top-dock glass-surface glass-pill-bar">
+    <div class="brand-cluster">
+      <div class="brand-prism" aria-hidden="true">
+        <span class="prism-core"></span>
+      </div>
+      <div>
+        <div class="brand-eyebrow">SMART IMAGE PROCESSING · BLOCK-FREE</div>
+        <h1 class="brand-title">Adaptive Quantization Studio</h1>
+      </div>
+    </div>
+
+    <div class="toolbar-cluster">
+      <!-- Backdrop Playground Switcher (inspired by Figma Glass Playground) -->
+      <div class="segmented-glass" role="group" aria-label="Glass backdrop theme">
+        <span class="seg-label">Backdrop</span>
+        <button class="seg-btn active" data-set-backdrop="prism" title="Prism Nebula">Prism</button>
+        <button class="seg-btn" data-set-backdrop="sunset" title="Solaris">Solaris</button>
+        <button class="seg-btn" data-set-backdrop="ocean" title="Abyssal Cyan">Ocean</button>
+        <button class="seg-btn" data-set-backdrop="obsidian" title="Minimal Dark">Obsidian</button>
+      </div>
+
+      <!-- Glass Refraction Preset -->
+      <div class="segmented-glass" role="group" aria-label="Glass material depth">
+        <span class="seg-label">Glass</span>
+        <button class="seg-btn active" data-set-glass="liquid" title="Specular refraction & frost">Liquid</button>
+        <button class="seg-btn" data-set-glass="frosted" title="Deep diffusion blur">Frosted</button>
+        <button class="seg-btn" data-set-glass="crystal" title="High-clarity edge highlight">Crystal</button>
+      </div>
+
+      <button id="btnSampleTop" class="glass-btn glass-btn-ghost" type="button">
+        <span>Load Sample</span>
+      </button>
+      <button id="btnResetTop" class="glass-btn glass-btn-ghost" type="button" title="Reset parameters to defaults">
+        <span>Reset</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="studio-shell">
+
+    <!-- Left Floating Glass Inspector -->
+    <aside class="inspector-panel glass-surface" aria-label="Processing Controls">
+      <div class="panel-header">
+        <div>
+          <span class="kicker">01 / PARAMETERS</span>
+          <h2>Processing Controls</h2>
+        </div>
+        <span class="status-pill" id="pipelineStatePill">Ready</span>
+      </div>
+
+      <div class="control-group">
+        <div class="slider-row">
+          <div class="slider-meta">
+            <label for="n_colors">Palette Size</label>
+            <span class="value-chip" id="val_n_colors">16 colors</span>
+          </div>
+          <input type="range" id="n_colors" min="4" max="64" step="1" value="16" />
+          <p class="hint">KMeans cluster count applied to flat regions.</p>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-meta">
+            <label for="edge_pres">Edge Preservation</label>
+            <span class="value-chip" id="val_edge_pres">45%</span>
+          </div>
+          <input type="range" id="edge_pres" min="0" max="100" step="1" value="45" />
+          <p class="hint">Weight of Canny structural edges in importance map.</p>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-meta">
+            <label for="detail_pres">Detail Preservation</label>
+            <span class="value-chip" id="val_detail_pres">35%</span>
+          </div>
+          <input type="range" id="detail_pres" min="0" max="100" step="1" value="35" />
+          <p class="hint">Weight of fine local texture (|gray − blur|).</p>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-meta">
+            <label for="smoothing">Bilateral Smoothing</label>
+            <span class="value-chip" id="val_smoothing">3</span>
+          </div>
+          <input type="range" id="smoothing" min="0" max="10" step="1" value="3" />
+          <p class="hint">Pre-quantization noise reduction strength (0 = off).</p>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-meta">
+            <label for="edge_thresh">Edge Sensitivity</label>
+            <span class="value-chip" id="val_edge_thresh">120</span>
+          </div>
+          <input type="range" id="edge_thresh" min="50" max="250" step="1" value="120" />
+          <p class="hint">Canny high threshold (lower = more edges detected).</p>
+        </div>
+      </div>
+
+      <div class="glass-divider"></div>
+
+      <div class="panel-subheader">
+        <span class="kicker">02 / OUTPUT &amp; OVERLAYS</span>
+      </div>
+
+      <div class="quality-row">
+        <span class="control-label">KMeans Quality</span>
+        <div class="segmented-glass full-width" role="group" aria-label="Processing quality">
+          <button class="seg-btn active" type="button" data-quality="Fast preview">Fast preview</button>
+          <button class="seg-btn" type="button" data-quality="High quality">High quality</button>
+        </div>
+      </div>
+
+      <div class="toggle-list">
+        <label class="glass-toggle">
+          <span>
+            <strong>Importance Maps</strong>
+            <small>Heatmap, Edge &amp; Detail fields</small>
+          </span>
+          <input type="checkbox" id="show_map" />
+          <span class="toggle-track"><span class="toggle-thumb"></span></span>
+        </label>
+
+        <label class="glass-toggle">
+          <span>
+            <strong>Compare Standard KMeans</strong>
+            <small>Side-by-side &amp; metric delta</small>
+          </span>
+          <input type="checkbox" id="compare" />
+          <span class="toggle-track"><span class="toggle-thumb"></span></span>
+        </label>
+      </div>
+
+      <div class="glass-divider"></div>
+
+      <!-- Export CTA -->
+      <div class="export-dock">
+        <button id="btnExportFull" class="glass-btn glass-btn-primary" type="button" disabled>
+          <span class="btn-glow"></span>
+          <span>✨ Generate Full-Resolution PNG</span>
+        </button>
+        <div id="exportResultBox" class="export-result hidden">
+          <div class="export-meta" id="exportMetaText"></div>
+          <a id="btnDownloadLink" class="glass-btn glass-btn-success" href="#" download>
+            ⬇ Download adaptive_quantized.png
+          </a>
+        </div>
+      </div>
+
+      <p class="inspector-footnote">
+        Block-free pixel-wise blend: <code>quantized·(1−I) + original·I</code>
+      </p>
+    </aside>
+
+    <!-- Right Main Glass Canvas & Analytics -->
+    <section class="canvas-column">
+
+      <!-- Dropzone / Active File Strip -->
+      <div id="uploadDropzone" class="glass-surface dropzone-card">
+        <input id="fileInput" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden />
+        <div class="dropzone-empty" id="dropzoneEmpty">
+          <div class="dropzone-icon">✦</div>
+          <h3>Drop an image into the Glass Playground</h3>
+          <p>Supports JPG, JPEG, PNG, and WEBP · Fast 900px live preview &amp; full-res PNG export</p>
+          <div class="dropzone-actions">
+            <button id="btnBrowse" class="glass-btn glass-btn-primary" type="button">Choose Image File</button>
+            <button id="btnSampleHero" class="glass-btn glass-btn-ghost" type="button">Launch Demo Sample</button>
+          </div>
+        </div>
+
+        <div class="file-bar hidden" id="fileBar">
+          <div class="file-info">
+            <span class="file-badge">ACTIVE SOURCE</span>
+            <strong id="fileNameLabel">—</strong>
+            <span class="file-dims" id="fileDimsLabel">—</span>
+          </div>
+          <div class="file-actions">
+            <button id="btnReplaceFile" class="glass-btn glass-btn-ghost" type="button">Replace Image</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Error Alert Banner -->
+      <div id="errorBanner" class="glass-surface error-banner hidden" role="alert"></div>
+
+      <!-- Visual Results Stage -->
+      <div id="resultsStage" class="results-stage hidden">
+
+        <!-- Stage Header & View Mode Pills -->
+        <div class="glass-surface stage-bar">
+          <div class="stage-title-wrap">
+            <span class="kicker">03 / VISUAL PLAYGROUND</span>
+            <h3>Comparison &amp; Importance Inspection</h3>
+          </div>
+
+          <div class="view-modes segmented-glass" role="group" aria-label="Viewport mode">
+            <button class="seg-btn active" type="button" data-view="grid">Grid</button>
+            <button class="seg-btn" type="button" data-view="split">Split Lens</button>
+            <button class="seg-btn" type="button" data-view="maps" id="btnMapsTab">Maps</button>
+          </div>
+        </div>
+
+        <!-- Grid Mode -->
+        <div id="gridViewport" class="visual-grid">
+          <article class="glass-surface image-card">
+            <div class="card-top">
+              <span class="card-tag">ORIGINAL</span>
+              <span class="card-sub" id="origDimsTag">Preview</span>
+            </div>
+            <div class="img-frame">
+              <img id="imgOriginal" alt="Original preview" />
+            </div>
+          </article>
+
+          <article class="glass-surface image-card highlight-card">
+            <div class="card-top">
+              <span class="card-tag accent">ADAPTIVE QUANTIZED</span>
+              <span class="card-sub" id="adaptiveTimeTag">—</span>
+            </div>
+            <div class="img-frame">
+              <img id="imgAdaptive" alt="Adaptive quantized output" />
+              <div class="processing-veil hidden" id="processingVeil">
+                <div class="spinner-ring"></div>
+                <span>Quantizing…</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="glass-surface image-card hidden" id="cardBaseline">
+            <div class="card-top">
+              <span class="card-tag">STANDARD KMEANS</span>
+              <span class="card-sub">Global baseline</span>
+            </div>
+            <div class="img-frame">
+              <img id="imgBaseline" alt="Standard global KMeans baseline" />
+            </div>
+          </article>
+
+          <article class="glass-surface image-card hidden" id="cardHeatmap">
+            <div class="card-top">
+              <span class="card-tag warm">IMPORTANCE MAP</span>
+              <span class="card-sub">Inferno field</span>
+            </div>
+            <div class="img-frame">
+              <img id="imgHeatmap" alt="Pixel-wise importance heatmap" />
+            </div>
+          </article>
+        </div>
+
+        <!-- Split Lens Interactive Mode -->
+        <div id="splitViewport" class="glass-surface split-card hidden">
+          <div class="split-toolbar">
+            <span class="card-tag">INTERACTIVE REFRACTION SPLIT</span>
+            <div class="segmented-glass">
+              <button class="seg-btn active" type="button" data-split-left="original">Original vs Adaptive</button>
+              <button class="seg-btn" type="button" data-split-left="baseline" id="btnSplitBaseline">KMeans vs Adaptive</button>
+            </div>
+          </div>
+          <div class="split-stage" id="splitStage">
+            <img id="splitRightImg" class="split-img" alt="Adaptive quantized result" />
+            <div class="split-left-clip" id="splitLeftClip">
+              <img id="splitLeftImg" class="split-img" alt="Comparison reference" />
+            </div>
+            <div class="split-divider" id="splitDivider">
+              <div class="split-handle glass-surface">⇄</div>
+            </div>
+            <span class="split-badge left" id="splitLeftBadge">Original</span>
+            <span class="split-badge right">Adaptive</span>
+          </div>
+        </div>
+
+        <!-- Maps Breakdown Mode -->
+        <div id="mapsViewport" class="visual-grid hidden">
+          <article class="glass-surface image-card">
+            <div class="card-top"><span class="card-tag warm">COMBINED IMPORTANCE</span><span class="card-sub">Edge + Detail</span></div>
+            <div class="img-frame"><img id="mapCombinedImg" alt="Combined importance map" /></div>
+          </article>
+          <article class="glass-surface image-card">
+            <div class="card-top"><span class="card-tag">EDGE MAP</span><span class="card-sub">Canny + Gaussian</span></div>
+            <div class="img-frame"><img id="mapEdgeImg" alt="Edge importance map" /></div>
+          </article>
+          <article class="glass-surface image-card">
+            <div class="card-top"><span class="card-tag">DETAIL MAP</span><span class="card-sub">Local high-pass</span></div>
+            <div class="img-frame"><img id="mapDetailImg" alt="Detail importance map" /></div>
+          </article>
+        </div>
+
+        <!-- Extracted Palette Strip -->
+        <div class="glass-surface palette-card">
+          <div class="palette-head">
+            <div>
+              <span class="kicker">04 / LEARNED PALETTE</span>
+              <h3>KMeans Color Swatches</h3>
+            </div>
+            <span class="small-note" id="paletteNote">Sorted by pixel dominance</span>
+          </div>
+          <div class="swatch-strip" id="swatchStrip"></div>
+        </div>
+
+        <!-- Quality Metrics Bento -->
+        <div class="metrics-bento">
+          <div class="glass-surface metric-tile">
+            <span class="metric-label">MSE</span>
+            <strong class="metric-value" id="mMse">—</strong>
+            <span class="metric-sub" id="mMseDelta">Lower is sharper</span>
+          </div>
+          <div class="glass-surface metric-tile">
+            <span class="metric-label">PSNR</span>
+            <strong class="metric-value" id="mPsnr">—</strong>
+            <span class="metric-sub" id="mPsnrDelta">Higher is better</span>
+          </div>
+          <div class="glass-surface metric-tile">
+            <span class="metric-label">SSIM</span>
+            <strong class="metric-value" id="mSsim">—</strong>
+            <span class="metric-sub" id="mSsimDelta">Structural fidelity (0–1)</span>
+          </div>
+          <div class="glass-surface metric-tile">
+            <span class="metric-label">UNIQUE COLORS</span>
+            <strong class="metric-value" id="mColors">—</strong>
+            <span class="metric-sub" id="mColorsNote">Edges retain true color</span>
+          </div>
+          <div class="glass-surface metric-tile">
+            <span class="metric-label">PROCESS TIME</span>
+            <strong class="metric-value" id="mTime">—</strong>
+            <span class="metric-sub">Preview compute</span>
+          </div>
+        </div>
+
+        <!-- Compression Analysis Bento -->
+        <div class="glass-surface compression-panel">
+          <div class="panel-header compact">
+            <div>
+              <span class="kicker">05 / FILE &amp; COMPRESSION ANALYSIS</span>
+              <h3>Measured Preview PNG Report (Pillow optimize=True)</h3>
+            </div>
+          </div>
+          <div class="compression-grid">
+            <div class="comp-stat">
+              <span class="metric-label">Original PNG</span>
+              <strong id="cOrigKb">—</strong>
+            </div>
+            <div class="comp-stat">
+              <span class="metric-label">Adaptive PNG</span>
+              <strong id="cQuantKb">—</strong>
+            </div>
+            <div class="comp-stat">
+              <span class="metric-label">Size Change</span>
+              <strong id="cReduction">—</strong>
+            </div>
+            <div class="comp-stat">
+              <span class="metric-label">Colors Before → After</span>
+              <strong id="cColorsFlow">—</strong>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
